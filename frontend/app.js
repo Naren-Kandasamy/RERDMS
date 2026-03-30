@@ -8,6 +8,7 @@ const INCIDENT_TYPE_ICON = {
     MEDICAL:  { fa: 'fa-heart-pulse',       color: '#e05ce2' },
     ACCIDENT: { fa: 'fa-car-burst',         color: '#f0a500' },
     FLOOD:    { fa: 'fa-water',             color: '#388bfd' },
+    CRIME:    { fa: 'fa-shield-halved',     color: '#3b82f6' },
     OTHER:    { fa: 'fa-exclamation-circle', color: '#aaaaaa' }
 };
 
@@ -24,6 +25,7 @@ const DISPATCH_ROUTING = {
     MEDICAL:  ['AMBULANCE', 'RESCUE_TEAM'],
     ACCIDENT: ['AMBULANCE', 'POLICE', 'RESCUE_TEAM'],
     FLOOD:    ['RESCUE_TEAM', 'HAZMAT'],
+    CRIME:    ['POLICE', 'RESCUE_TEAM'],
     OTHER:    ['FIRE_TRUCK', 'AMBULANCE', 'POLICE', 'RESCUE_TEAM', 'HAZMAT']
 };
 
@@ -34,10 +36,11 @@ document.addEventListener('DOMContentLoaded', () => {
     updateTime();
     setInterval(updateTime, 1000);
     
+    setupNavigation();
+    setupEventListeners();
+
     fetchData();
     setInterval(fetchData, 5000); // Polling every 5s
-
-    setupEventListeners();
 });
 
 function initMap() {
@@ -91,15 +94,20 @@ function updateTime() {
 // --- Data Fetching ---
 async function fetchData() {
     try {
-        const [incidents, responders, stats] = await Promise.all([
+        const [incidents, respondersLoc, stats, allResponders, auditLogs] = await Promise.all([
             fetch(`${API_BASE}/incidents`).then(res => res.json()),
             fetch(`${API_BASE}/responders/nearby?lat=13.0827&lng=80.2707`).then(res => res.json()),
-            fetch(`${API_BASE}/stats/zones`).then(res => res.json())
+            fetch(`${API_BASE}/stats/zones`).then(res => res.json()),
+            fetch(`${API_BASE}/responders`).then(res => res.json()),
+            fetch(`${API_BASE}/audit`).then(res => res.json())
         ]);
 
         renderIncidents(incidents);
-        renderMarkers(incidents, responders);
+        renderMarkers(incidents, respondersLoc);
         renderStats(stats);
+        renderAllIncidentsTable(incidents);
+        renderRespondersTable(allResponders);
+        renderAuditTable(auditLogs);
     } catch (err) {
         console.error('Fetch error:', err);
     }
@@ -179,7 +187,72 @@ function renderStats(stats) {
     `).join('') || '<p>No data</p>';
 }
 
-// --- Event Listeners ---
+function renderAllIncidentsTable(incidents) {
+    const tbody = document.querySelector('#all-incidents-table tbody');
+    if (!tbody) return;
+    tbody.innerHTML = incidents.map(inc => `
+        <tr>
+            <td>...${inc._id.substring(18)}</td>
+            <td><span class="severity-pill s${inc.severity}">${inc.incident_type}</span></td>
+            <td>LVL ${inc.severity}</td>
+            <td>${inc.status.toUpperCase()}</td>
+            <td>${new Date(inc.reported_at).toLocaleString()}</td>
+            <td>${inc.resolved_at ? new Date(inc.resolved_at).toLocaleString() : '-'}</td>
+        </tr>
+    `).join('') || '<tr><td colspan="6">No incidents found</td></tr>';
+}
+
+function renderRespondersTable(responders) {
+    const tbody = document.querySelector('#responders-table tbody');
+    if (!tbody) return;
+    tbody.innerHTML = responders.map(r => `
+        <tr>
+            <td><strong>${r.name}</strong></td>
+            <td>${r.unit_type}</td>
+            <td><span class="status-badge ${r.status === 'available' ? 'green' : ''}">${r.status}</span></td>
+            <td>${r.contact?.phone || '-'}</td>
+            <td>${r.current_incident_id ? '...' + r.current_incident_id.substring(18) : 'None'}</td>
+        </tr>
+    `).join('') || '<tr><td colspan="5">No responders found</td></tr>';
+}
+
+function renderAuditTable(logs) {
+    const tbody = document.querySelector('#audit-table tbody');
+    if (!tbody) return;
+    tbody.innerHTML = logs.map(log => `
+        <tr>
+            <td>${new Date(log.timestamp).toLocaleString()}</td>
+            <td><strong>${log.action}</strong></td>
+            <td>${log.entity_type}</td>
+            <td>...${log.entity_id.substring(18)}</td>
+            <td>${log.changed_by || 'SYSTEM'}</td>
+        </tr>
+    `).join('') || '<tr><td colspan="5">No audit logs found</td></tr>';
+}
+
+// --- Event Listeners & Navigation ---
+function setupNavigation() {
+    const navItems = document.querySelectorAll('.nav-item');
+    const sections = document.querySelectorAll('.view-section');
+
+    navItems.forEach(item => {
+        item.addEventListener('click', () => {
+            navItems.forEach(nav => nav.classList.remove('active'));
+            item.classList.add('active');
+            
+            const viewId = item.getAttribute('data-view');
+            sections.forEach(sec => {
+                if (sec.id === `view-${viewId}`) {
+                    sec.style.display = 'block';
+                    if (viewId === 'dashboard' && map) setTimeout(() => map.invalidateSize(), 100);
+                } else {
+                    sec.style.display = 'none';
+                }
+            });
+        });
+    });
+}
+
 function setupEventListeners() {
     const modal = document.getElementById('emergency-modal');
     const btn = document.getElementById('report-emergency-btn');

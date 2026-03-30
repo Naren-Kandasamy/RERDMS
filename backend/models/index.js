@@ -38,7 +38,7 @@ const emergencyCallSchema = new mongoose.Schema({
 
 // 1. Incidents
 const incidentSchema = new mongoose.Schema({
-  incident_type: { type: String, enum: ['FIRE', 'MEDICAL', 'ACCIDENT', 'FLOOD', 'OTHER'], required: true },
+  incident_type: { type: String, enum: ['FIRE', 'MEDICAL', 'ACCIDENT', 'FLOOD', 'CRIME', 'OTHER'], required: true },
   severity: { type: Number, min: 1, max: 5, required: true },
   status: { type: String, enum: ['open', 'in_progress', 'resolved', 'closed'], default: 'open' },
   location: { type: locationSchema, required: true },
