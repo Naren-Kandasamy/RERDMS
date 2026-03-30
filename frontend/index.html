@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>RERDMS | Emergency Command Center</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="style.css">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+</head>
+<body class="dark-theme">
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar">
+            <div class="logo">
+                <i class="fas fa-shield-alt"></i>
+                <span>RERDMS</span>
+            </div>
+            <nav>
+                <div class="nav-item active" data-view="dashboard">
+                    <i class="fas fa-th-large"></i>
+                    <span>Dashboard</span>
+                </div>
+                <div class="nav-item" data-view="incidents">
+                    <i class="fas fa-exclamation-triangle"></i>
+                    <span>Incidents</span>
+                </div>
+                <div class="nav-item" data-view="responders">
+                    <i class="fas fa-truck-medical"></i>
+                    <span>Responders</span>
+                </div>
+                <div class="nav-item" data-view="audit">
+                    <i class="fas fa-history"></i>
+                    <span>Audit Logs</span>
+                </div>
+            </nav>
+            <div class="emergency-btn-container">
+                <button id="report-emergency-btn" class="pulse">
+                    <i class="fas fa-phone-alt"></i> REPORT EMERGENCY
+                </button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <header>
+                <div class="header-left">
+                    <h1>Command Center Dashboard</h1>
+                    <p id="current-time"></p>
+                </div>
+                <div class="header-right">
+                    <div class="status-badge green">
+                        <span class="dot"></span> System Operational
+                    </div>
+                </div>
+            </header>
+
+            <div class="dashboard-grid">
+                <!-- Map View -->
+                <div class="card map-card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-map-marked-alt"></i> Real-Time Tactical Map</h3>
+                    </div>
+                    <div id="map"></div>
+                </div>
+
+                <!-- Incident Feed -->
+                <div class="card feed-card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-list"></i> Active Incidents</h3>
+                    </div>
+                    <div class="incident-list" id="incident-list">
+                        <!-- Loaded via JS -->
+                        <div class="loading">Loading live feed...</div>
+                    </div>
+                </div>
+
+                <!-- Stats Panel -->
+                <div class="card stats-card">
+                    <div class="card-header">
+                        <h3><i class="fas fa-chart-bar"></i> Resource Distribution</h3>
+                    </div>
+                    <div id="zone-stats" class="stats-container">
+                        <!-- Loaded via JS -->
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Emergency Modal -->
+    <div id="emergency-modal" class="modal">
+        <div class="modal-content">
+            <span class="close">&times;</span>
+            <h2>Report New Emergency</h2>
+            <form id="emergency-form">
+                <div class="form-group">
+                    <label>Caller Name</label>
+                    <input type="text" name="caller_name" required placeholder="e.g. John Doe">
+                </div>
+                <div class="form-group">
+                    <label>Phone Number</label>
+                    <input type="text" name="caller_phone" required placeholder="+91 ...">
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Incident Type</label>
+                        <select name="incident_type" required>
+                            <option value="FIRE">FIRE</option>
+                            <option value="MEDICAL">MEDICAL</option>
+                            <option value="ACCIDENT">ACCIDENT</option>
+                            <option value="FLOOD">FLOOD</option>
+                            <option value="OTHER">OTHER</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label>Severity (1-5)</label>
+                        <input type="number" name="severity" min="1" max="5" value="3" required>
+                    </div>
+                </div>
+                <div class="form-group">
+                    <label>Tap to Mark Location</label>
+                    <div id="modal-map" style="height: 200px; border-radius: 12px; margin-bottom: 15px;"></div>
+                </div>
+                <div class="form-group">
+                    <label>Description / Transcript</label>
+                    <textarea name="transcript" rows="3" placeholder="Describe the emergency..."></textarea>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label>Latitude</label>
+                        <input type="number" step="any" name="lat" value="13.0827" required>
+                    </div>
+                    <div class="form-group">
+                        <label>Longitude</label>
+                        <input type="number" step="any" name="lng" value="80.2707" required>
+                    </div>
+                </div>
+                <button type="submit" class="submit-btn">SUBMIT INCIDENT</button>
+            </form>
+        </div>
+    </div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="app.js?v=2"></script>
+</body>
+</html>
