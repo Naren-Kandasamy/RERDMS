@@ -1,130 +1,123 @@
-#!/bin/bash
+#!/usr/bin/env bash
+# ------------------------------------------------------------------
+# RERDMS — Real-Time Emergency Response & Disaster Management System
+# Cross-platform startup script (Linux / macOS / WSL)
+# For native Windows, use run.bat or run.ps1 instead.
+# ------------------------------------------------------------------
 
-# --- Real-Time Emergency Response & Disaster Management System (RERDMS) ---
-# Unified Startup Script for macOS
+set -euo pipefail
 
-# 1. Configuration
 BACKEND_PORT=5002
 FRONTEND_PORT=8080
 DB_PATH="$(pwd)/backend/db_data"
-LOG_FILE="$(pwd)/startup.log"
 
-# Function to log messages
-log() {
-    echo -e "\033[1;34m[RERDMS]\033[0m $1"
+# ── Colour helpers ──────────────────────────────────────────────────
+GREEN='\033[0;32m'; BLUE='\033[1;34m'; RED='\033[0;31m'; NC='\033[0m'
+log()  { echo -e "${BLUE}[RERDMS]${NC} $1"; }
+ok()   { echo -e "${GREEN}[RERDMS]${NC} $1"; }
+err()  { echo -e "${RED}[RERDMS ERROR]${NC} $1" >&2; }
+
+# ── Dependency checks ───────────────────────────────────────────────
+check_dep() {
+  if ! command -v "$1" &>/dev/null; then
+    err "$1 is not installed. See REQUIREMENTS.md for installation instructions."
+    exit 1
+  fi
 }
 
-# Function to handle shutdown
-cleanup() {
-    echo ""
-    log "Shutting down services..."
-    # Kill process groups to catch all descendants
-    [ -n "$BACKEND_PID" ] && kill $BACKEND_PID 2>/dev/null
-    [ -n "$FRONTEND_PID" ] && kill $FRONTEND_PID 2>/dev/null
-    [ -n "$MONGO_PID" ] && kill $MONGO_PID 2>/dev/null
-    
-    # Alternative pkill for safety
-    pkill -f "node server.js"
-    pkill -f "http-server -p $FRONTEND_PORT"
-    # Note: We won't kill mongod if it's a shared service, 
-    # but since we're running it locally with --dbpath, let's stop it.
-    [ -f "$DB_PATH/mongod.lock" ] && pkill -f "mongod --dbpath $DB_PATH"
-    
-    log "Cleanup complete. Goodbye!"
-    exit
-}
+log "Checking dependencies..."
+check_dep node
+check_dep mongod
 
-# Trap Ctrl+C (SIGINT)
-trap cleanup SIGINT
-
-# 2. Dependency Checks
-log "Checking system dependencies..."
-
-# Check Homebrew
-if ! command -v brew &> /dev/null; then
-    log "Homebrew not found. Installing..."
-    /bin/bash -c "$(curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh)"
-fi
-
-# Check Node.js
-if ! command -v node &> /dev/null; then
-    log "Node.js not found. Installing..."
-    brew install node
-fi
-
-# Check MongoDB
-if ! command -v mongod &> /dev/null; then
-    log "MongoDB not found. Installing Community Edition..."
-    brew tap mongodb/brew
-    brew install mongodb-community
-else
-    log "MongoDB detected at $(which mongod)"
-fi
-
-# 3. Environment Setup
-log "Setting up database environment..."
+# ── DB directory setup ──────────────────────────────────────────────
+log "Setting up database directory at $DB_PATH ..."
 mkdir -p "$DB_PATH"
+[ -f "$DB_PATH/mongod.lock" ] && { log "Removing stale MongoDB lock..."; rm "$DB_PATH/mongod.lock"; }
 
-# Resolve possible locked instance
-if [ -f "$DB_PATH/mongod.lock" ]; then
-    log "Removing stale MongoDB lock..."
-    rm "$DB_PATH/mongod.lock"
-fi
+# ── Cleanup on Ctrl+C ───────────────────────────────────────────────
+cleanup() {
+  echo ""
+  log "Shutting down services..."
+  [ -n "${BACKEND_PID:-}" ]  && kill "$BACKEND_PID"  2>/dev/null || true
+  [ -n "${FRONTEND_PID:-}" ] && kill "$FRONTEND_PID" 2>/dev/null || true
+  # Note: We don't kill mongod if it's already running. If we started it, 
+  # manually stopping it is complex across platforms, but let's try pkill
+  # for the one we started with this specific dbpath.
+  pkill -f "mongod --dbpath $DB_PATH" || true
+  ok "Goodbye!"
+  exit 0
+}
+trap cleanup SIGINT SIGTERM
 
-# 4. Starting MongoDB
-log "Starting MongoDB on default port 27017..."
-# We'll run it in the background
-mongod --dbpath "$DB_PATH" --bind_ip 127.0.0.1 > /dev/null 2>&1 &
+# ── Start MongoDB ───────────────────────────────────────────────────
+log "Starting MongoDB on port 27017..."
+# We run it in the background
+mongod --dbpath "$DB_PATH" --bind_ip 127.0.0.1 >/dev/null 2>&1 &
 MONGO_PID=$!
 
-# Wait for MongoDB to be ready
-log "Waiting for MongoDB to initialize..."
-MAX_RETRIES=10
-COUNT=0
-while ! nc -z localhost 27017; do
+log "Waiting for MongoDB to be ready..."
+MAX_RETRIES=15; COUNT=0
+until node -e "
+  const net = require('net');
+  const s   = net.createConnection(27017,'127.0.0.1');
+  s.on('connect',()=>{ s.destroy(); process.exit(0); });
+  s.on('error', ()=>{ process.exit(1); });
+" 2>/dev/null; do
   sleep 1
-  ((COUNT++))
-  if [ $COUNT -ge $MAX_RETRIES ]; then
-    log "Error: MongoDB failed to start. Check if port 27017 is in use."
+  (( COUNT++ ))
+  if [ "$COUNT" -ge "$MAX_RETRIES" ]; then
+    err "MongoDB failed to start after $MAX_RETRIES seconds."
     exit 1
   fi
 done
-log "MongoDB is ready."
+ok "MongoDB is ready."
 
-# 5. Database Seeding
-log "Seeding the database..."
-cd "backend"
+# ── Seed & Install ──────────────────────────────────────────────────
+log "Installing backend dependencies..."
+cd backend
 npm install --silent
+
+log "Seeding the database..."
 node seed.js
 cd ..
 
-# 6. Launching Backend
-log "Launching Express Backend on port $BACKEND_PORT..."
-cd "backend"
-node server.js > ../backend_output.log 2>&1 &
+# ── Start backend ───────────────────────────────────────────────────
+log "Starting backend on port $BACKEND_PORT..."
+cd backend
+node server.js >../backend_output.log 2>&1 &
 BACKEND_PID=$!
 cd ..
 
-# 7. Launching Frontend
-log "Launching Static Frontend on port $FRONTEND_PORT..."
-cd "frontend"
-# Use http-server via npx
-npx -y http-server -p $FRONTEND_PORT > ../frontend_output.log 2>&1 &
+# ── Start frontend ──────────────────────────────────────────────────
+log "Starting frontend on port $FRONTEND_PORT..."
+cd frontend
+npx -y http-server -p "$FRONTEND_PORT" >../frontend_output.log 2>&1 &
 FRONTEND_PID=$!
 cd ..
 
-# 8. Opening Browser
-log "Opening RERDMS Dashboard..."
-sleep 2 # Give frontend a second to bind
-open "http://localhost:$FRONTEND_PORT"
+# ── Open browser ────────────────────────────────────────────────────
+sleep 2
+URL="http://localhost:$FRONTEND_PORT"
+log "Opening $URL ..."
 
-log "--------------------------------------------------------"
-log "RERDMS is now RUNNING!"
-log "Backend: http://localhost:$BACKEND_PORT"
-log "Dashboard: http://localhost:$FRONTEND_PORT"
-log "Logs: Check backend_output.log and frontend_output.log"
-log "Press Ctrl+C to stop all services."
-log "--------------------------------------------------------"
+# Cross-platform open
+if [[ "$OSTYPE" == "darwin"* ]]; then
+  open "$URL"
+elif [[ "$OSTYPE" == "linux-gnu"* ]]; then
+  if grep -qi microsoft /proc/version 2>/dev/null; then
+    # WSL — use Windows browser
+    cmd.exe /c start "$URL" 2>/dev/null || true
+  else
+    xdg-open "$URL" 2>/dev/null || true
+  fi
+fi
 
-# Keep the script alive
+# ── Summary ─────────────────────────────────────────────────────────
+ok "────────────────────────────────────────────────"
+ok "  RERDMS is RUNNING"
+ok "  Backend  → http://localhost:$BACKEND_PORT"
+ok "  Frontend → http://localhost:$FRONTEND_PORT"
+ok "  Logs     → backend_output.log / frontend_output.log"
+ok "  Press Ctrl+C to stop all services."
+ok "────────────────────────────────────────────────"
 wait

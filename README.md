@@ -15,16 +15,17 @@
 4. [Project Structure](#project-structure)
 5. [Data Models](#data-models)
 6. [API Reference](#api-reference)
-7. [How to Run](#how-to-run)
+7. [How to Run (Manual)](#how-to-run-manual-method)
    - [Prerequisites](#prerequisites)
    - [Step 1 — Start MongoDB](#step-1--start-mongodb)
    - [Step 2 — Install Backend Dependencies](#step-2--install-backend-dependencies)
-   - [Step 3 — Seed the Database (Optional but Recommended)](#step-3--seed-the-database-optional-but-recommended)
+   - [Step 3 — Seed the Database](#step-3--seed-the-database-optional-but-recommended)
    - [Step 4 — Start the Backend Server](#step-4--start-the-backend-server)
    - [Step 5 — Open the Frontend](#step-5--open-the-frontend)
-8. [Environment Variables](#environment-variables)
-9. [Features and UI Walkthrough](#features-and-ui-walkthrough)
-10. [Known Limitations & Future Improvements](#known-limitations--future-improvements)
+8. [Quick Start (Automated Script)](#quick-start-automated)
+9. [Environment Variables](#environment-variables)
+10. [Features and UI Walkthrough](#features-and-ui-walkthrough)
+11. [Known Limitations & Future Improvements](#known-limitations--future-improvements)
 
 ---
 
@@ -126,7 +127,7 @@ The system is geospatially aware — zone assignment and nearest-responder queri
 ## Project Structure
 
 ```
-CAT Assignment/
+RERDMS/
 ├── backend/
 │   ├── server.js          # Express app entry point, MongoDB connection
 │   ├── package.json       # Node.js dependencies and metadata
@@ -241,23 +242,52 @@ Content-Type: application/json
 
 ---
 
-## How to Run
+---
+
+## Quick Start (Automated)
+
+The project includes automation scripts to set up the environment, seed the database, and launch both the backend and frontend in one step.
+
+### Linux / macOS / WSL
+```bash
+# Ensure you are in the project root
+bash run.sh
+```
+
+### Windows (Native PowerShell)
+```powershell
+# You may need to run this once as Admin: Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+.\run.ps1
+```
+
+### Windows (Command Prompt)
+```batch
+run.bat
+```
+
+> [!NOTE]
+> These scripts will automatically install `http-server` via `npx` if not already present.
+> For first-time setup instructions, see [REQUIREMENTS.md](./REQUIREMENTS.md).
+
+---
+
+## How to Run (Manual Method)
 
 ### Prerequisites
 
-- **Node.js** `v18+` — [nodejs.org](https://nodejs.org)
-- **MongoDB** `v6+` (Community Edition) — [mongodb.com/try/download/community](https://www.mongodb.com/try/download/community)
-- A modern web browser (Chrome, Firefox, Edge)
+-   **Node.js** `v18+` — [nodejs.org](https://nodejs.org)
+-   **MongoDB** `v6+` (Community Edition) — [mongodb.com](https://www.mongodb.com/try/download/community)
+-   See [REQUIREMENTS.md](./REQUIREMENTS.md) for detailed setup.
 
 ---
 
 ### Step 1 — Start MongoDB
 
-The project ships with a local MongoDB data directory (`backend/db_data`). You can point `mongod` at it, or use your own local MongoDB instance.
+The project ships with a local MongoDB data directory (`backend/db_data`).
 
 **Option A — Use the bundled data directory:**
 ```bash
-mongod --dbpath "/path/to/CAT Assignment/backend/db_data"
+mongod --dbpath "RERDMS/backend/db_data"
 ```
 
 **Option B — Use your default system MongoDB:**
@@ -276,71 +306,45 @@ MongoDB should be listening on `mongodb://localhost:27017`.
 ### Step 2 — Install Backend Dependencies
 
 ```bash
-cd "CAT Assignment/backend"
+cd "RERDMS/backend"
 npm install
 ```
-
-This installs: `express`, `mongoose`, `cors`, `dotenv`.
 
 ---
 
 ### Step 3 — Seed the Database (Optional but Recommended)
 
-Populates the database with sample zones (Chennai), 3 responder units, and 2 resources:
-
 ```bash
-cd "CAT Assignment/backend"
+cd "RERDMS/backend"
 node seed.js
 ```
-
-Expected output:
-```
-Connected for seeding...
-Added Zones
-Added Responders
-Added Resources
-Seeding complete!
-```
-
-> ⚠️ **Warning:** The seed script calls `deleteMany({})` on all collections before inserting. Do not run it on a production database.
 
 ---
 
 ### Step 4 — Start the Backend Server
 
 ```bash
-cd "CAT Assignment/backend"
+cd "RERDMS/backend"
 node server.js
 ```
 
-Expected output:
-```
-Connected to MongoDB
-Server running on port 5002
-```
-
 The API is now available at `http://localhost:5002`.
-
-Verify with:
-```bash
-curl http://localhost:5002/health
-# → {"status":"UP","timestamp":"..."}
-```
 
 ---
 
 ### Step 5 — Open the Frontend
 
-The frontend is a static single-page application — **no build step required**.
-
 Simply open in your browser:
 ```bash
-# Linux / macOS
-xdg-open "CAT Assignment/frontend/index.html"
-# or drag-and-drop the file into your browser
-```
+# Linux
+xdg-open "RERDMS/frontend/index.html"
 
-> **Important:** The frontend connects to `http://localhost:5002/api` directly. The backend must be running before opening the page.
+# macOS
+open "RERDMS/frontend/index.html"
+
+# Windows (WSL)
+cmd.exe /c start "RERDMS/frontend/index.html"
+```
 
 ---
 
