@@ -7,6 +7,12 @@ set DB_PATH=%~dp0backend\db_data
 
 echo [RERDMS] Checking dependencies...
 
+REM --- Cleanup previous hanging processes to prevent terminal unresponsiveness ---
+echo [RERDMS] Cleaning up old sessions...
+taskkill /F /IM node.exe >nul 2>&1
+taskkill /F /IM mongod.exe >nul 2>&1
+timeout /t 1 /nobreak > nul
+
 REM --- Check if MongoDB bin is in common Windows install locations ---
 if not defined MONGOD_PATH (
     if exist "C:\Program Files\MongoDB\Server\8.2\bin\mongod.exe" (

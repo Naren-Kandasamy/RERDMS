@@ -7,7 +7,21 @@ const { Incident, Responder, Resource, AuditLog, Zone, MaintenanceLog } = requir
 router.post('/calls', async (req, res) => {
   try {
     const { caller_name, caller_phone, location, incident_type, severity, transcript } = req.body;
-    
+
+    // --- Sensical Input Validation ---
+    const name = (caller_name || '').trim();
+    const phone = (caller_phone || '').trim();
+    const text = (transcript?.text || '').trim();
+
+    if (name.length < 2) {
+      return res.status(400).json({ error: 'Caller name must be at least 2 characters.' });
+    }
+    if (!/^\+?[\d\s\-]{10,15}$/.test(phone)) {
+      return res.status(400).json({ error: 'Invalid phone number format. Minimum 10 digits required.' });
+    }
+    if (text.length < 10) {
+      return res.status(400).json({ error: 'Emergency description is too short. Please provide more detail.' });
+    }    
     // Find zone for the location using $geoIntersects
     const zone = await Zone.findOne({
       boundary: {
@@ -118,6 +132,39 @@ router.get('/responders', async (req, res) => {
   }
 });
 
+// 3c. Register New Responder
+router.post('/responders', async (req, res) => {
+  try {
+    console.log('[API] Registering responder:', req.body);
+    const { name, unit_type, location, contact } = req.body;
+    const responder = new Responder({
+      name,
+      unit_type,
+      contact,
+      location: {
+        type: 'Point',
+        coordinates: location.coordinates
+      },
+      status: 'available'
+    });
+    await responder.save();
+    console.log('[API] Responder saved:', responder._id);
+    
+    // Audit Log for new responder
+    await new AuditLog({
+      entity_type: 'RESPONDER',
+      entity_id: responder._id,
+      action: 'CREATE',
+      after_state: responder
+    }).save();
+
+    res.status(201).json(responder);
+  } catch (err) {
+    console.error('[API] Responder registration error:', err.message);
+    res.status(400).json({ error: err.message });
+  }
+});
+
 // 4. Atomic Dispatch (With Fallback for Standalone DB)
 router.post('/dispatch', async (req, res) => {
   const { incident_id, responder_id, resource_id, operator_id } = req.body;
@@ -225,6 +272,15 @@ router.patch('/incidents/:id/status', async (req, res) => {
     );
 
     if (!incident) return res.status(404).json({ error: 'Incident not found' });
+
+    // --- Create Audit Log for Status Change ---
+    await new AuditLog({
+      entity_type: 'INCIDENT',
+      entity_id: incident._id,
+      action: 'UPDATE_STATUS',
+      changed_by: operator_id || 'OPERATOR_42',
+      after_state: { status: incident.status, resolved_at: incident.resolved_at }
+    }).save();
 
     // Release all assigned responders back to 'available' on resolve or close
     if (status === 'resolved' || status === 'closed') {

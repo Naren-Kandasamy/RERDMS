@@ -30,6 +30,10 @@
                     <i class="fas fa-truck-medical"></i>
                     <span>Responders</span>
                 </div>
+                <div class="nav-item" data-view="register-unit">
+                    <i class="fas fa-plus-circle"></i>
+                    <span>Register Unit</span>
+                </div>
                 <div class="nav-item" data-view="audit">
                     <i class="fas fa-history"></i>
                     <span>Audit Logs</span>
@@ -127,6 +131,46 @@
                     </div>
                 </div>
             </div>
+
+            <div id="view-register-unit" class="view-section" style="display: none;">
+                <div class="card" style="padding: 24px; max-width: 600px; margin: 0 auto; min-height: 60vh;">
+                    <h2><i class="fas fa-plus-circle"></i> Register New Responder</h2>
+                    <p style="color: #8b949e; margin-bottom: 24px;">Add a new vehicle or specialized team to the active fleet.</p>
+                    
+                    <form id="register-unit-form">
+                        <div class="form-group">
+                            <label>Unit Name</label>
+                            <input type="text" name="reg_name" required placeholder="e.g. Pune-Patrol-01" class="dark-input">
+                        </div>
+                        <div class="form-group">
+                            <label>Unit Type</label>
+                            <select name="reg_type" required class="dark-input">
+                                <option value="AMBULANCE">AMBULANCE</option>
+                                <option value="POLICE">POLICE</option>
+                                <option value="FIRE_TRUCK">FIRE_TRUCK</option>
+                                <option value="RESCUE_TEAM">RESCUE_TEAM</option>
+                            </select>
+                        </div>
+                        <div class="form-group full">
+                        <label>Contact Number (Phone)</label>
+                        <input type="text" name="reg_phone" placeholder="e.g. +91 99999 88888" required class="dark-input">
+                    </div>
+
+                    <div class="form-row">
+                            <div class="form-group">
+                                <label>Latitude</label>
+                                <input type="number" name="reg_lat" step="0.000001" required class="dark-input">
+                            </div>
+                            <div class="form-group">
+                                <label>Longitude</label>
+                                <input type="number" name="reg_lng" step="0.000001" required class="dark-input">
+                            </div>
+                        </div>
+                        <br>
+                        <button type="submit" class="submit-btn">REGISTER RESPONDER</button>
+                    </form>
+                </div>
+            </div>
         </main>
     </div>
 
@@ -138,11 +182,11 @@
             <form id="emergency-form">
                 <div class="form-group">
                     <label>Caller Name</label>
-                    <input type="text" name="caller_name" required placeholder="e.g. John Doe">
+                    <input type="text" name="caller_name" required minlength="2" pattern="^[A-Za-z\s]+$" placeholder="e.g. John Doe" title="Name should only contain letters and be at least 2 characters long">
                 </div>
                 <div class="form-group">
                     <label>Phone Number</label>
-                    <input type="text" name="caller_phone" required placeholder="+91 ...">
+                    <input type="text" name="caller_phone" required pattern="^\+?[\d\s\-]{10,15}$" placeholder="e.g. +91 9876543210" title="Please enter a valid phone number (10-15 digits)">
                 </div>
                 <div class="form-row">
                     <div class="form-group">
@@ -167,7 +211,7 @@
                 </div>
                 <div class="form-group">
                     <label>Description / Transcript</label>
-                    <textarea name="transcript" rows="3" placeholder="Describe the emergency..."></textarea>
+                    <textarea name="transcript" rows="3" required minlength="10" placeholder="Describe the emergency (min 10 characters)..."></textarea>
                 </div>
                 <div class="form-row">
                     <div class="form-group">

@@ -256,11 +256,12 @@ header {
   height: 100%;
   background-color: rgba(0, 0, 0, 0.8);
   backdrop-filter: blur(8px);
+  overflow-y: auto; /* Enable scrolling for tall content */
 }
 
 .modal-content {
   background-color: var(--secondary-bg);
-  margin: 5% auto;
+  margin: 40px auto;
   padding: 32px;
   border: 1px solid var(--border);
   width: 90%;

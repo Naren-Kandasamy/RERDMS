@@ -1,4 +1,4 @@
-const API_BASE = 'http://localhost:5002/api';
+const API_BASE = 'http://127.0.0.1:5002/api';
 let map, markers = [];
 let modalMap, modalMarker;
 
@@ -116,14 +116,17 @@ async function fetchData() {
 // --- Rendering ---
 function renderIncidents(incidents) {
     const list = document.getElementById('incident-list');
-    list.innerHTML = incidents.map(inc => `
+    const activeIncidents = incidents.filter(inc => inc.status !== 'resolved' && inc.status !== 'closed');
+    console.log(`[UI] Rendering dashboard feed: ${activeIncidents.length} active, ${incidents.length - activeIncidents.length} filtered.`);
+
+    list.innerHTML = activeIncidents.map(inc => `
         <div class="incident-item ${inc.severity >= 4 ? 'severe' : ''}" data-id="${inc._id}">
             <div class="incident-item-header">
                 <strong>${inc.incident_type}</strong>
                 <span class="severity-pill s${inc.severity}">LVL ${inc.severity}</span>
             </div>
             <div class="incident-item-body">
-                <p><i class="fas fa-map-marker-alt"></i> ${inc.zone?.zone_name || 'Calculating Zone...'}</p>
+                <p><i class="fas fa-map-marker-alt"></i> ${inc.zone?.zone_name || 'Calculating Area...'}</p>
                 <p><i class="fas fa-clock"></i> ${new Date(inc.reported_at).toLocaleTimeString()}</p>
                 <p class="status-text">${inc.status.toUpperCase()}</p>
             </div>
@@ -135,7 +138,7 @@ function renderIncidents(incidents) {
                 </div>
             ` : ''}
         </div>
-    `).join('') || '<div class="empty">No active incidents</div>';
+    `).join('') || '<div class="empty">No active emergencies</div>';
 }
 
 function renderMarkers(incidents, responders) {
@@ -231,24 +234,43 @@ function renderAuditTable(logs) {
 }
 
 // --- Event Listeners & Navigation ---
-function setupNavigation() {
+let pendingCoords = null; // Store coords for 'Register Unit' pre-filling
+
+function switchTab(viewId) {
     const navItems = document.querySelectorAll('.nav-item');
     const sections = document.querySelectorAll('.view-section');
 
+    navItems.forEach(nav => {
+        if (nav.getAttribute('data-view') === viewId) {
+            nav.classList.add('active');
+        } else {
+            nav.classList.remove('active');
+        }
+    });
+
+    sections.forEach(sec => {
+        if (sec.id === `view-${viewId}`) {
+            sec.style.display = 'block';
+            if (viewId === 'dashboard' && map) setTimeout(() => map.invalidateSize(), 150);
+        } else {
+            sec.style.display = 'none';
+        }
+    });
+
+    // Handle pre-filling for Register Unit tab
+    if (viewId === 'register-unit' && pendingCoords) {
+        document.querySelector('input[name="reg_lat"]').value = pendingCoords.lat;
+        document.querySelector('input[name="reg_lng"]').value = pendingCoords.lng;
+        pendingCoords = null; // Clear after use
+    }
+}
+
+function setupNavigation() {
+    const navItems = document.querySelectorAll('.nav-item');
     navItems.forEach(item => {
         item.addEventListener('click', () => {
-            navItems.forEach(nav => nav.classList.remove('active'));
-            item.classList.add('active');
-            
             const viewId = item.getAttribute('data-view');
-            sections.forEach(sec => {
-                if (sec.id === `view-${viewId}`) {
-                    sec.style.display = 'block';
-                    if (viewId === 'dashboard' && map) setTimeout(() => map.invalidateSize(), 100);
-                } else {
-                    sec.style.display = 'none';
-                }
-            });
+            switchTab(viewId);
         });
     });
 }
@@ -257,6 +279,51 @@ function setupEventListeners() {
     const modal = document.getElementById('emergency-modal');
     const btn = document.getElementById('report-emergency-btn');
     const span = document.getElementsByClassName('close')[0];
+
+    // Register Unit Form
+    const regForm = document.getElementById('register-unit-form');
+    if (regForm) {
+        regForm.onsubmit = async (e) => {
+            e.preventDefault();
+            const formData = new FormData(e.target);
+            const data = {
+                name: formData.get('reg_name'),
+                unit_type: formData.get('reg_type'),
+                contact: { phone: formData.get('reg_phone') },
+                location: {
+                    type: 'Point',
+                    coordinates: [parseFloat(formData.get('reg_lng')), parseFloat(formData.get('reg_lat'))]
+                }
+            };
+
+            try {
+                const res = await fetch(`${API_BASE}/responders`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (res.ok) {
+                    alert('SUCCESS: Responder registered. You can now return to the dashboard.');
+                    e.target.reset();
+                    fetchData();
+                    switchTab('responders');
+                } else {
+                    const contentType = res.headers.get('content-type');
+                    if (contentType && contentType.includes('application/json')) {
+                        const err = await res.json();
+                        alert(`RERDMS v2 ERR: Failed to register responder: ${err.error || 'Unknown server error'}`);
+                    } else {
+                        const html = await res.text();
+                        console.error('[DIAGNOSTIC] Received non-JSON response:', html);
+                        alert(`RERDMS v2 ERR: Server returned HTML instead of JSON. Snippet: ${html.substring(0, 100)}...`);
+                    }
+                }
+            } catch (err) {
+                console.error('[DIAGNOSTIC] Connection Error:', err);
+                alert(`RERDMS v2 CONN FAIL: ${err.name} - ${err.message}. Ensure the backend server is running on port 5002.`);
+            }
+        };
+    }
 
     btn.onclick = () => {
         modal.style.display = 'block';
@@ -268,9 +335,24 @@ function setupEventListeners() {
     document.getElementById('emergency-form').onsubmit = async (e) => {
         e.preventDefault();
         const formData = new FormData(e.target);
+        
+        const name = formData.get('caller_name').trim();
+        const phone = formData.get('caller_phone').trim();
+        const transcript = formData.get('transcript').trim();
+
+        // Validation
+        if (name.length < 2) {
+            alert("Caller name is too short.");
+            return;
+        }
+        if (transcript.length < 10) {
+            alert("Emergency description is too short (min 10 characters). Please provide more detail.");
+            return;
+        }
+
         const data = {
-            caller_name: formData.get('caller_name'),
-            caller_phone: formData.get('caller_phone'),
+            caller_name: name,
+            caller_phone: phone,
             incident_type: formData.get('incident_type'),
             severity: parseInt(formData.get('severity')),
             location: {
@@ -278,7 +360,7 @@ function setupEventListeners() {
                 coordinates: [parseFloat(formData.get('lng')), parseFloat(formData.get('lat'))]
             },
             transcript: {
-                text: formData.get('transcript')
+                text: transcript
             }
         };
 
@@ -303,7 +385,6 @@ function setupEventListeners() {
 // Module B: Type-aware dispatch — fetches incident first, selects unit by type priority
 async function openDispatch(incidentId) {
     try {
-        // Step 1: Fetch incident details to determine type and location
         const incident = await fetch(`${API_BASE}/incidents/${incidentId}`).then(r => r.json());
         const [lng, lat] = incident.location.coordinates;
         const preferredTypes = DISPATCH_ROUTING[incident.incident_type] || DISPATCH_ROUTING.OTHER;
@@ -313,11 +394,11 @@ async function openDispatch(incidentId) {
         );
         if (!confirmDispatch) return;
 
-        // Step 2: Try each preferred unit type in priority order
         let responder = null;
         let matchedType = null;
+        
+        // Search Phase 1: Local (50km)
         for (const type of preferredTypes) {
-            // Expand search radius to 50km (50000m) to encompass all of Greater Chennai
             const candidates = await fetch(
                 `${API_BASE}/responders/nearby?lat=${lat}&lng=${lng}&type=${type}&maxDistance=50000`
             ).then(r => r.json());
@@ -328,8 +409,28 @@ async function openDispatch(incidentId) {
             }
         }
 
+        // Search Phase 2: Handle Distance Issue
         if (!responder) {
-            alert(`No available units for a ${incident.incident_type} incident. All preferred types (${preferredTypes.join(', ')}) are busy.`);
+            // Check if ANY available units exist globally for these types
+            const allResponders = await fetch(`${API_BASE}/responders`).then(r => r.json());
+            const globalAvailable = allResponders.filter(r => 
+                r.status === 'available' && preferredTypes.includes(r.unit_type)
+            );
+
+            if (globalAvailable.length > 0) {
+                const goToRegister = confirm(
+                    `DISTANCE EXCEEDS RADIUS: No available units within 50km.\n\n` +
+                    `There are available units further away (e.g. Chennai), but for this emergency, ` +
+                    `you should create a local vehicle near the incident location.\n\n` +
+                    `Would you like to go to the 'Register Unit' tab now?`
+                );
+                if (goToRegister) {
+                    pendingCoords = { lat, lng };
+                    switchTab('register-unit');
+                }
+            } else {
+                alert(`No available units for a ${incident.incident_type} incident. All preferred types (${preferredTypes.join(', ')}) are currently busy globally.`);
+            }
             return;
         }
 

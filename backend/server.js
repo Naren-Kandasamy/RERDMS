@@ -17,7 +17,12 @@ app.use('/api', apiRoutes);
 
 // Health Check
 app.get('/health', (req, res) => {
-  res.json({ status: 'UP', timestamp: new Date() });
+  res.json({ 
+    status: 'UP', 
+    version: '2.0',
+    timestamp: new Date(),
+    mongodb: mongoose.connection.readyState === 1 ? 'connected' : 'disconnected'
+  });
 });
 
 // Connect to MongoDB and Start Server
