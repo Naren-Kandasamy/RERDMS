@@ -108,6 +108,16 @@ router.get('/responders/nearby', async (req, res) => {
   }
 });
 
+// 3b. Get All Responders (for Responders Tab)
+router.get('/responders', async (req, res) => {
+  try {
+    const responders = await Responder.find().sort({ unit_type: 1, name: 1 });
+    res.json(responders);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
 // 4. Atomic Dispatch (With Fallback for Standalone DB)
 router.post('/dispatch', async (req, res) => {
   const { incident_id, responder_id, resource_id, operator_id } = req.body;
@@ -241,6 +251,16 @@ router.get('/stats/zones', async (req, res) => {
       { $sort: { count: -1 } }
     ]);
     res.json(stats);
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+// 7. Get All Audit Logs (for Audit Logs Tab)
+router.get('/audit', async (req, res) => {
+  try {
+    const logs = await AuditLog.find().sort({ timestamp: -1 }).limit(100);
+    res.json(logs);
   } catch (err) {
     res.status(500).json({ error: err.message });
   }

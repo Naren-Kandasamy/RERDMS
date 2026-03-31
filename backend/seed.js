@@ -75,6 +75,13 @@ const seedData = async () => {
         status: 'available',
         location: { type: 'Point', coordinates: [80.2650, 13.0750] },
         contact: { phone: '+919988776622', radio_channel: 'CH-3' }
+      },
+      {
+        name: 'Police Patrol P-05',
+        unit_type: 'POLICE',
+        status: 'available',
+        location: { type: 'Point', coordinates: [80.2500, 13.0800] },
+        contact: { phone: '+919988776699', radio_channel: 'CH-P' }
       }
     ]);
     console.log('Added Responders');

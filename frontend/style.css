@@ -387,3 +387,44 @@ input, select, textarea {
   font-weight: 600;
   cursor: pointer;
 }
+
+/* Views & Tables */
+.view-section {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+}
+
+.table-container {
+  overflow-x: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.data-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+}
+
+.data-table th, .data-table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.data-table th {
+  background-color: rgba(255, 255, 255, 0.05);
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.data-table tr:hover {
+  background-color: rgba(255, 255, 255, 0.04);
+}
+
+.data-table td {
+  font-size: 0.95rem;
+  color: var(--text-main);
+}
